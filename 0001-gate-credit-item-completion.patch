@@ -1,0 +1,39 @@
+From 2c16301f6eb388987541370cb42622ee485dbbfb Mon Sep 17 00:00:00 2001
+From: John Porten <john@moonami.com>
+Date: Mon, 6 Apr 2026 11:31:11 -0400
+Subject: [PATCH] tool_muprog: gate credit-item completion on proration and
+ category compliance
+
+Extend the credit-item completion JOIN in allocation::fix_user_enrolments()
+so a credit-framework program item is only marked complete when the user
+meets the effective credit requirement (prorated if set, else full) AND
+all category-rule minimums are satisfied.
+
+    AND COALESCE(mcr.proratedcredits, tfr.requiredcredits) <= mcr.credits
+    AND mcr.categorycompliant = 1
+
+This couples tool_muprog program completion to the new proration and
+category-compliance fields introduced in tool_mutrain (proratedcredits,
+categorycompliant on tool_mutrain_credit).
+
+Co-Authored-By: Claude Opus 4.6 (1M context) <noreply@anthropic.com>
+---
+ public/admin/tool/muprog/classes/local/allocation.php | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/public/admin/tool/muprog/classes/local/allocation.php b/public/admin/tool/muprog/classes/local/allocation.php
+index 9ee01349dc8..30ac04b6814 100644
+--- a/public/admin/tool/muprog/classes/local/allocation.php
++++ b/public/admin/tool/muprog/classes/local/allocation.php
+@@ -582,7 +582,7 @@ final class allocation {
+                       JOIN {tool_muprog_program} p ON p.id = pa.programid
+                       JOIN {tool_muprog_item} pi ON pi.programid = pa.programid
+                       JOIN {tool_mutrain_framework} tfr ON tfr.id = pi.creditframeworkid
+-                      JOIN {tool_mutrain_credit} mcr ON mcr.frameworkid = pi.creditframeworkid AND mcr.userid = pa.userid AND tfr.requiredcredits <= mcr.credits
++                      JOIN {tool_mutrain_credit} mcr ON mcr.frameworkid = pi.creditframeworkid AND mcr.userid = pa.userid AND COALESCE(mcr.proratedcredits, tfr.requiredcredits) <= mcr.credits AND mcr.categorycompliant = 1
+                  LEFT JOIN {tool_muprog_completion} pc ON pc.allocationid = pa.id AND pc.itemid = pi.id
+                      WHERE pc.id IS NULL
+                            AND p.archived = 0 AND pa.archived = 0 AND tfr.archived = 0
+-- 
+2.15.0
+
